@@ -178,6 +178,14 @@
   font-weight: 700;
 }
 
+.nly-editor .ProseMirror mark {
+  color: #ffffff;
+  padding: 0.08rem 0.3rem;
+  border-radius: 0.38rem;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
 .nly-editor .ProseMirror ul:not([data-type='taskList']) {
   list-style-type: disc;
   padding-left: 1.4rem;

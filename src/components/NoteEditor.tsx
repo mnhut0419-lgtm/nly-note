@@ -4,6 +4,7 @@ import StarterKit from '@tiptap/starter-kit';
 import TaskList from '@tiptap/extension-task-list';
 import TaskItem from '@tiptap/extension-task-item';
 import Placeholder from '@tiptap/extension-placeholder';
+import Highlight from '@tiptap/extension-highlight';
 import {
   ChevronLeft,
   Pin,
@@ -11,6 +12,8 @@ import {
   Bold,
   Italic,
   Underline,
+  Highlighter,
+  Eraser,
   Heading1,
   Heading2,
   List,
@@ -29,6 +32,15 @@ import {
 } from 'lucide-react';
 import type { Note, NoteCategory, NoteImage } from '../types';
 import { deleteNoteImageFromStorage, getSignedImageUrl, uploadNoteImage } from '../lib/images';
+
+const HIGHLIGHT_COLORS = [
+  { name: 'Vàng', swatch: '#FACC15', bg: 'rgba(250, 204, 21, 0.30)' },
+  { name: 'Xanh lá', swatch: '#34D399', bg: 'rgba(52, 211, 153, 0.28)' },
+  { name: 'Xanh dương', swatch: '#38BDF8', bg: 'rgba(56, 189, 248, 0.28)' },
+  { name: 'Hồng', swatch: '#FB7185', bg: 'rgba(251, 113, 133, 0.30)' },
+  { name: 'Tím', swatch: '#A78BFA', bg: 'rgba(167, 139, 250, 0.30)' },
+  { name: 'Cam', swatch: '#FB923C', bg: 'rgba(251, 146, 60, 0.30)' },
+];
 
 interface NoteEditorProps {
   note: Note;
@@ -63,6 +75,8 @@ export function NoteEditor({
   const [saveState, setSaveState] = useState<'saved' | 'saving'>('saved');
   const [uploadingImage, setUploadingImage] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [highlightBarOpen, setHighlightBarOpen] = useState(false);
+  const [selectedHighlight, setSelectedHighlight] = useState(HIGHLIGHT_COLORS[0]);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const saveTimerRef = useRef<number | null>(null);
@@ -113,6 +127,7 @@ export function NoteEditor({
       StarterKit.configure({
         heading: { levels: [1, 2, 3] },
       }),
+      Highlight.configure({ multicolor: true }),
       TaskList,
       TaskItem.configure({ nested: true }),
       Placeholder.configure({
@@ -314,6 +329,7 @@ export function NoteEditor({
 
         <button
           type="button"
+          onMouseDown={(e) => e.preventDefault()}
           onClick={() => editor.chain().focus().toggleBold().run()}
           className={btnCls(editor.isActive('bold'))}
           title="In đậm"
@@ -322,6 +338,7 @@ export function NoteEditor({
         </button>
         <button
           type="button"
+          onMouseDown={(e) => e.preventDefault()}
           onClick={() => editor.chain().focus().toggleItalic().run()}
           className={btnCls(editor.isActive('italic'))}
           title="In nghiêng"
@@ -330,11 +347,29 @@ export function NoteEditor({
         </button>
         <button
           type="button"
+          onMouseDown={(e) => e.preventDefault()}
           onClick={() => editor.chain().focus().toggleUnderline().run()}
           className={btnCls(editor.isActive('underline'))}
           title="Gạch chân"
         >
           <Underline className="w-[18px] h-[18px]" />
+        </button>
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => setHighlightBarOpen((v) => !v)}
+          className={`${mobile ? 'w-11 h-11 shrink-0' : 'p-2'} relative rounded-xl flex flex-col items-center justify-center transition-colors cursor-pointer active:scale-95 ${
+            highlightBarOpen || editor.isActive('highlight')
+              ? 'bg-amber-500/20 text-amber-200 border border-amber-400/40'
+              : 'text-zinc-300 lg:text-zinc-400 hover:text-white bg-white/[0.04] lg:bg-transparent hover:bg-white/[0.08] border border-transparent'
+          }`}
+          title="Tô sáng chữ (Highlight nhiều màu)"
+        >
+          <Highlighter className="w-[18px] h-[18px]" />
+          <span
+            className="w-4 h-1 rounded-full mt-0.5"
+            style={{ backgroundColor: selectedHighlight.swatch }}
+          />
         </button>
 
         <div className="w-px h-5 bg-white/10 mx-1 shrink-0" />
@@ -496,6 +531,51 @@ export function NoteEditor({
         {renderToolbarButtons(false)}
       </div>
 
+      {/* Desktop Highlight Color Picker Bar */}
+      {editor && highlightBarOpen && (
+        <div className="hidden lg:flex shrink-0 px-4 py-2 border-b border-white/[0.07] bg-[#151822] items-center gap-2">
+          <span className="text-xs font-semibold text-zinc-400 mr-1">Màu highlight:</span>
+          {HIGHLIGHT_COLORS.map((c) => {
+            const isCurrent = editor.isActive('highlight', { color: c.bg });
+            return (
+              <button
+                key={c.name}
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  setSelectedHighlight(c);
+                  editor.chain().focus().toggleHighlight({ color: c.bg }).run();
+                }}
+                title={`Highlight màu ${c.name}`}
+                className={`w-7 h-7 rounded-full border-2 transition-transform cursor-pointer ${
+                  isCurrent
+                    ? 'scale-110 border-white ring-2 ring-white/30'
+                    : 'border-white/20 hover:scale-105'
+                }`}
+                style={{ backgroundColor: c.swatch }}
+              />
+            );
+          })}
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => editor.chain().focus().unsetHighlight().run()}
+            className="ml-1 h-7 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-xs font-semibold text-zinc-300 inline-flex items-center gap-1 cursor-pointer"
+          >
+            <Eraser className="w-3.5 h-3.5" />
+            <span>Bỏ tô</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setHighlightBarOpen(false)}
+            className="ml-auto p-1 rounded-lg text-zinc-400 hover:text-white cursor-pointer"
+            aria-label="Đóng bảng màu highlight"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {/* Scrollable Note Content */}
       <div className="flex-1 min-h-0 app-scroll px-4 sm:px-6 py-4 space-y-4">
         {/* Title */}
@@ -614,6 +694,48 @@ export function NoteEditor({
           </div>
         )}
       </div>
+
+      {/* Mobile Highlight Color Picker Strip (sits right above bottom toolbar — never clipped!) */}
+      {editor && highlightBarOpen && (
+        <div className="lg:hidden shrink-0 border-t border-white/[0.09] bg-[#161924] px-3 py-2.5 flex items-center gap-2.5 overflow-x-auto no-scrollbar">
+          {HIGHLIGHT_COLORS.map((c) => {
+            const isCurrent = editor.isActive('highlight', { color: c.bg });
+            return (
+              <button
+                key={c.name}
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  setSelectedHighlight(c);
+                  editor.chain().focus().toggleHighlight({ color: c.bg }).run();
+                }}
+                aria-label={`Tô sáng màu ${c.name}`}
+                className={`w-9 h-9 rounded-full border-2 shrink-0 active:scale-90 transition-transform ${
+                  isCurrent ? 'scale-110 border-white ring-2 ring-white/30' : 'border-white/25'
+                }`}
+                style={{ backgroundColor: c.swatch }}
+              />
+            );
+          })}
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => editor.chain().focus().unsetHighlight().run()}
+            className="h-9 px-3 rounded-xl bg-white/[0.08] text-xs font-bold text-zinc-200 inline-flex items-center gap-1.5 shrink-0 active:scale-95"
+          >
+            <Eraser className="w-3.5 h-3.5" />
+            <span>Bỏ tô</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setHighlightBarOpen(false)}
+            className="ml-auto w-9 h-9 rounded-xl bg-white/[0.06] text-zinc-400 flex items-center justify-center shrink-0"
+            aria-label="Đóng chọn màu"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {/* Mobile Thumb-Reach Sticky Bottom Formatting Toolbar */}
       <div className="lg:hidden shrink-0 border-t border-white/[0.09] bg-[#12151E] px-2.5 pt-2 pb-safe-tight flex items-center gap-1.5 overflow-x-auto no-scrollbar">
